@@ -77,11 +77,29 @@ int bn_source_read(const BnByteSource *source, BnInterrupt *interrupt,
 typedef struct BnCustomSource {
     BnByteSource source;
     BnInterrupt *interrupt;
+    /* The source answered end of input, and has not been repositioned since. */
+    int ended;
 } BnCustomSource;
 
+/* End of input holds until the reader is repositioned: once the source has said it, it is not
+ * asked again from there.
+ *
+ * FFmpeg's byte layer asks again after an end of input (`avio_feof`), and a source that then
+ * has bytes after all (a transport that lost its connection and found it again) gives a reader
+ * data after its end. FFmpeg's FLAC seek does not survive that: its search flushes its parser
+ * at the end of input and then feeds the flushed parser the data, which copies eleven frames'
+ * worth of bytes from a null pointer (`flac_read_timestamp`, `flac_parse`, at c6bb22dea0). A
+ * listener seeking in an online FLAC whose server closed connections without notice saw the
+ * program end. A transport's failure is an error, never an end of input (`bn_url_source_read`);
+ * this holds the rule for every source, a host's own included. */
 static int bn_custom_read(void *opaque, uint8_t *buffer, int size) {
     BnCustomSource *input = opaque;
-    return bn_source_read(&input->source, input->interrupt, buffer, size);
+    if (input->ended)
+        return AVERROR_EOF;
+    const int result = bn_source_read(&input->source, input->interrupt, buffer, size);
+    if (result == 0 || result == AVERROR_EOF)
+        input->ended = 1;
+    return result;
 }
 
 static int64_t bn_custom_seek(void *opaque, int64_t offset, int whence) {
@@ -89,6 +107,9 @@ static int64_t bn_custom_seek(void *opaque, int64_t offset, int whence) {
     if (bn_interrupt_expired(input->interrupt))
         return AVERROR_EXIT;
     const int64_t result = input->source.seek(input->source.opaque, offset, whence);
+    /* Repositioned (a size query is not): what is read next is another place's. */
+    if (result >= 0 && !(whence & AVSEEK_SIZE))
+        input->ended = 0;
     return bn_interrupt_expired(input->interrupt) ? AVERROR_EXIT : result;
 }
 

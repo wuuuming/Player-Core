@@ -155,8 +155,11 @@ int32_t bn_url_source_read(BnUrlSource *source, int64_t offset,
     const int64_t seek = avio_seek(source->io, offset, SEEK_SET);
     if (bn_interrupt_expired(&source->interrupt))
         return AVERROR_EXIT;
+    /* A seek that fails inside the resource is the transport's failure, whatever it calls it:
+     * the http layer reports a connection that closed where the response should begin as an
+     * end of file, and an end of input here means the resource's end (`bn_custom_read`). */
     if (seek < 0)
-        return (int32_t) seek;
+        return seek == AVERROR_EOF ? AVERROR(EIO) : (int32_t) seek;
     /* Whatever has arrived, not the whole request: `avio_read` holds out for all `size` bytes, and
      * the caller asks for a 64 KiB block — seven seconds of this sound on a link that delivers it
      * in real time, all of which the decoder then waited for before it saw its first packet. */
