@@ -86,3 +86,10 @@ extern "C" {
         budget_us: i64,
     ) -> i32;
 }
+
+bn_layout!(BnByteSource: 48;
+    opaque @ 0, read @ 8, seek @ 16, cancelled @ 24, read_timed @ 32, local_path @ 40);
+bn_layout!(BnHttpOpenOptions: 16; headers @ 0, user_agent @ 8);
+#[cfg(feature = "instrument")]
+bn_layout!(NativeBufferCensus: 24;
+    audio_queue_bytes @ 0, audio_queue_packets @ 8, audio_queue_buffer_bytes @ 16);

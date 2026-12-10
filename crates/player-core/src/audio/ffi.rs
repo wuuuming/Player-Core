@@ -283,3 +283,19 @@ pub(super) fn open_native_audio(
         .unwrap_or_else(|| "unknown".to_owned());
     Ok((decoder, info, codec))
 }
+
+bn_layout!(BnFrameTiming: 16; pts @ 0, has_timestamp @ 8, used_best_effort_timestamp @ 12);
+bn_layout!(BnAudioStreamInfo: 72;
+    time_base_num @ 0, time_base_den @ 4, start_time @ 8, has_start_time @ 16,
+    format_start_time_us @ 24, has_format_start_time @ 32, source_sample_rate @ 36,
+    source_channels @ 40, output_sample_rate @ 44, output_channels @ 48, stream_index @ 52,
+    source_layout_mask @ 56, source_layout_assumed @ 64);
+#[cfg(windows)]
+bn_layout!(BnAudioTrackInfo: 136; stream_index @ 0, channels @ 4, language @ 8, codec @ 72);
+bn_layout!(BnAudioChunk: 32; samples @ 0, frames @ 8, timing @ 16);
+#[cfg(windows)]
+bn_layout!(BnDsdChunk: 32; bytes @ 0, frames @ 8, timing @ 16);
+bn_layout!(BnMediaTags: 144;
+    metadata @ 0, metadata_size @ 8, duration_us @ 16, has_duration @ 24, has_audio @ 28,
+    has_video @ 32, picture @ 40, picture_size @ 48, audio_codec @ 56, audio_sample_rate @ 88,
+    audio_bits_raw @ 92, audio_bits_coded @ 96, audio_bit_rate @ 104, container @ 112);

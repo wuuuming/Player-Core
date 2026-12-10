@@ -5,6 +5,19 @@
 //! a [`MediaByteSource`] (a file, a URL through FFmpeg's protocol layer, or any byte source a host
 //! supplies) or plays PCM a host produces itself ([`PcmSource`]).
 
+/// A `#[repr(C)]` struct's size and its fields' offsets, asserted when the crate is built.
+/// `native/player_core.h` asserts the same numbers of the C struct (`BN_SIZE`, `BN_AT`): the two
+/// are written by hand, and a field added, moved or resized on one side only fails that side's
+/// build instead of reading the other's bytes askew.
+macro_rules! bn_layout {
+    ($t:ty: $size:literal; $($field:ident @ $at:literal),+ $(,)?) => {
+        const _: () = {
+            assert!(std::mem::size_of::<$t>() == $size);
+            $(assert!(std::mem::offset_of!($t, $field) == $at);)+
+        };
+    };
+}
+
 #[cfg(test)]
 mod api_parity;
 #[cfg(any(windows, target_os = "linux"))]

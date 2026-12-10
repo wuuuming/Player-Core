@@ -204,6 +204,87 @@ typedef struct BnMediaTags {
     char container[32];
 } BnMediaTags;
 
+/* The layout both sides build to. The structs above are written twice by hand, here and in Rust
+ * (`audio/ffi.rs`, `source/ffi.rs`), and nothing else relates the two: a field added, moved or
+ * resized on one side only would compile, and each side would read the other's bytes askew. Each
+ * side asserts these sizes and offsets of its own struct (Rust: `bn_layout!`), so such a change
+ * fails the build of the side that made it until the numbers, and with them the other side, are
+ * changed too. 64-bit targets: the only ones built. */
+#define BN_LAYOUT_NAME_(line) bn_layout_##line
+#define BN_LAYOUT_NAME(line) BN_LAYOUT_NAME_(line)
+#define BN_LAYOUT(condition) typedef char BN_LAYOUT_NAME(__LINE__)[(condition) ? 1 : -1]
+#define BN_SIZE(type, size) BN_LAYOUT(sizeof(type) == (size))
+#define BN_AT(type, field, at) BN_LAYOUT(offsetof(type, field) == (at))
+
+BN_SIZE(BnByteSource, 48);
+BN_AT(BnByteSource, opaque, 0);
+BN_AT(BnByteSource, read, 8);
+BN_AT(BnByteSource, seek, 16);
+BN_AT(BnByteSource, cancelled, 24);
+BN_AT(BnByteSource, read_timed, 32);
+BN_AT(BnByteSource, local_path, 40);
+
+BN_SIZE(BnHttpOpenOptions, 16);
+BN_AT(BnHttpOpenOptions, headers, 0);
+BN_AT(BnHttpOpenOptions, user_agent, 8);
+
+BN_SIZE(BnFrameTiming, 16);
+BN_AT(BnFrameTiming, pts, 0);
+BN_AT(BnFrameTiming, has_timestamp, 8);
+BN_AT(BnFrameTiming, used_best_effort_timestamp, 12);
+
+BN_SIZE(BnAudioStreamInfo, 72);
+BN_AT(BnAudioStreamInfo, time_base_num, 0);
+BN_AT(BnAudioStreamInfo, time_base_den, 4);
+BN_AT(BnAudioStreamInfo, start_time, 8);
+BN_AT(BnAudioStreamInfo, has_start_time, 16);
+BN_AT(BnAudioStreamInfo, format_start_time_us, 24);
+BN_AT(BnAudioStreamInfo, has_format_start_time, 32);
+BN_AT(BnAudioStreamInfo, source_sample_rate, 36);
+BN_AT(BnAudioStreamInfo, source_channels, 40);
+BN_AT(BnAudioStreamInfo, output_sample_rate, 44);
+BN_AT(BnAudioStreamInfo, output_channels, 48);
+BN_AT(BnAudioStreamInfo, stream_index, 52);
+BN_AT(BnAudioStreamInfo, source_layout_mask, 56);
+BN_AT(BnAudioStreamInfo, source_layout_assumed, 64);
+
+BN_SIZE(BnAudioTrackInfo, 136);
+BN_AT(BnAudioTrackInfo, stream_index, 0);
+BN_AT(BnAudioTrackInfo, channels, 4);
+BN_AT(BnAudioTrackInfo, language, 8);
+BN_AT(BnAudioTrackInfo, codec, 72);
+
+BN_SIZE(BnAudioChunk, 32);
+BN_AT(BnAudioChunk, samples, 0);
+BN_AT(BnAudioChunk, frames, 8);
+BN_AT(BnAudioChunk, timing, 16);
+
+BN_SIZE(BnDsdChunk, 32);
+BN_AT(BnDsdChunk, bytes, 0);
+BN_AT(BnDsdChunk, frames, 8);
+BN_AT(BnDsdChunk, timing, 16);
+
+BN_SIZE(BnBufferCensus, 24);
+BN_AT(BnBufferCensus, audio_queue_bytes, 0);
+BN_AT(BnBufferCensus, audio_queue_packets, 8);
+BN_AT(BnBufferCensus, audio_queue_buffer_bytes, 16);
+
+BN_SIZE(BnMediaTags, 144);
+BN_AT(BnMediaTags, metadata, 0);
+BN_AT(BnMediaTags, metadata_size, 8);
+BN_AT(BnMediaTags, duration_us, 16);
+BN_AT(BnMediaTags, has_duration, 24);
+BN_AT(BnMediaTags, has_audio, 28);
+BN_AT(BnMediaTags, has_video, 32);
+BN_AT(BnMediaTags, picture, 40);
+BN_AT(BnMediaTags, picture_size, 48);
+BN_AT(BnMediaTags, audio_codec, 56);
+BN_AT(BnMediaTags, audio_sample_rate, 88);
+BN_AT(BnMediaTags, audio_bits_raw, 92);
+BN_AT(BnMediaTags, audio_bits_coded, 96);
+BN_AT(BnMediaTags, audio_bit_rate, 104);
+BN_AT(BnMediaTags, container, 112);
+
 int32_t bn_media_tags_probe_source(const BnByteSource *source,
                                    BnMediaTags *out_tags, char *error,
                                    size_t error_capacity);
