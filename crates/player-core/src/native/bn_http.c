@@ -28,6 +28,14 @@ int bn_http_open_options(AVDictionary **options,
 #endif
         {"reconnect", "1"},
         {"reconnect_streamed", "1"},
+        /* A connection that fails as it is MADE is tried again too, within the same counts:
+         * `reconnect` alone covers only a response that breaks off while it is read. A request a
+         * server (or what stands before it) hangs up on with no answer is such a failure, and it
+         * is made at every open and at every seek that leaves what has been read. Without this
+         * one dropped connection ended the song where the source is opened anew for a seek
+         * (Linux), and reached the container's seek as a failed read where it is not. An answer
+         * with an HTTP status is not a network error and is not asked for again. */
+        {"reconnect_on_network_error", "1"},
         {"reconnect_delay_max", "4"},
         /* FFmpeg's own defaults retry without a count, for up to 256 s of delay in total. A worker
          * blocked in that loop outlives the session that asked. A source that fails this many reconnects is reopened instead. */
